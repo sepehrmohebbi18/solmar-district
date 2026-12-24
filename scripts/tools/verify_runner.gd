@@ -9,6 +9,9 @@ var _out_dir := "d:/goa/.verify/"
 
 
 func run() -> void:
+	if OS.get_cmdline_user_args().has("--promo"):
+		await _run_promo()
+		return
 	DirAccess.make_dir_recursive_absolute(_out_dir)
 	var report: Array[String] = []
 	report.append("=== Solmar District Phase 1 Verification ===")
@@ -178,3 +181,84 @@ func _save_shot(filename: String) -> void:
 	var img := get_viewport().get_texture().get_image()
 	if img and not img.is_empty():
 		img.save_png(_out_dir + filename)
+
+
+func _save_jpg(out_path: String, quality: float = 0.87) -> void:
+	await RenderingServer.frame_post_draw
+	var img := get_viewport().get_texture().get_image()
+	if img and not img.is_empty():
+		img.save_jpg(out_path, quality)
+		print("Saved promo: ", out_path, " (", img.get_width(), "x", img.get_height(), ")")
+
+
+func _run_promo() -> void:
+	var promo_dir := "d:/goa/web/screenshots/"
+	DirAccess.make_dir_recursive_absolute(promo_dir)
+	await _wait_frames(20)
+	var player: PlayerController = GameManager.player
+	var day_night: DayNightController = GameManager.day_night
+	var hud: CanvasLayer = get_node_or_null("/root/Main/GameHUD") as CanvasLayer
+	if hud:
+		hud.visible = false
+	if not player or not day_night:
+		get_tree().quit(2)
+		return
+	day_night.paused = true
+	player.set_physics_process(false)
+
+	# 1. Hero red coupe at golden sunset (low 3/4 front angle with sun disk, palms & skyline)
+	day_night.set_time(17.72)
+	var starter_c := CityLayout.get_starter_car_transform().origin
+	player.global_position = starter_c + Vector3(-2.4, 0.0, -2.5)
+	player.rotation.y = 0.45
+	player.set_camera_override_transform(starter_c + Vector3(4.1, 1.25, 3.6), starter_c + Vector3(-0.3, 0.65, -0.4))
+	await _wait_seconds(1.2)
+	await _save_jpg(promo_dir + "01_hero_coupe.jpg")
+
+	# 2. Sunset Boulevard wide vista looking down the main avenue toward palms & skyline
+	day_night.set_time(17.65)
+	player.visible = false
+	player.set_camera_override_transform(Vector3(36.0, 2.7, 42.5), Vector3(-40.0, 3.2, 42.5))
+	await _wait_seconds(0.8)
+	await _save_jpg(promo_dir + "02_sunset_boulevard.jpg")
+
+	# 3. Night police pursuit close-up (flashing lightbar over asphalt, lit windows & palms)
+	day_night.set_time(21.9)
+	GameManager.trigger_crime(2)
+	if GameManager.police_system and GameManager.police_system.has_method("force_spawn_for_verify"):
+		GameManager.police_system.force_spawn_for_verify()
+	await _wait_seconds(1.4)
+	if GameManager.police_positions.size() > 0:
+		var pp: Vector3 = GameManager.police_positions[0]
+		player.set_camera_override_transform(pp + Vector3(5.2, 1.5, 5.8), pp + Vector3(-0.3, 0.75, -0.2))
+		await _wait_seconds(0.5)
+	await _save_jpg(promo_dir + "03_night_pursuit.jpg")
+	GameManager.wanted_stars = 0
+	GameManager.wanted_timer = 0.0
+	GameManager.state_changed.emit()
+
+	# 4. Dusk skyline parking lot showcase (sports coupe, SUV, sedan, taxi, hatchback)
+	day_night.set_time(17.55)
+	player.set_camera_override_transform(Vector3(-82.5, 2.15, -9.5), Vector3(-106.0, 1.15, -20.5))
+	await _wait_seconds(0.8)
+	await _save_jpg(promo_dir + "04_skyline_parking.jpg")
+
+	# 5. Starry night coastal avenue with warm lamps, lit brick apartments & cyan beacon
+	day_night.set_time(22.7)
+	player.set_camera_override_transform(Vector3(-30.0, 2.8, 49.0), Vector3(22.0, 3.6, 41.0))
+	await _wait_seconds(0.9)
+	await _save_jpg(promo_dir + "05_neon_avenue.jpg")
+
+	# 6. Solmar Fuel gas station at dusk with skyscrapers
+	day_night.set_time(17.88)
+	player.set_camera_override_transform(Vector3(-25.0, 3.2, 68.5), Vector3(2.0, 2.8, 92.0))
+	await _wait_seconds(0.8)
+	await _save_jpg(promo_dir + "06_solmar_fuel.jpg")
+
+	# 7. Central Park fountain walkway (clear unobstructed shot toward north skyline)
+	day_night.set_time(17.42)
+	player.set_camera_override_transform(Vector3(0.0, 2.6, 33.5), Vector3(0.0, 2.3, -24.0))
+	await _wait_seconds(0.8)
+	await _save_jpg(promo_dir + "07_central_park.jpg")
+
+	get_tree().quit(0)

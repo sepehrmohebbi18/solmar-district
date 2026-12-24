@@ -1,0 +1,827 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0, viewport-fit=cover">
+	<title>$GODOT_PROJECT_NAME</title>
+	<link rel="preload" as="image" href="screenshots/01_hero_coupe.jpg">
+	<link rel="preload" as="image" href="screenshots/03_night_pursuit.jpg">
+	<style>
+		:root {
+			--bg: #080b12;
+			--glass: rgba(10, 14, 22, 0.62);
+			--glass-border: rgba(255, 255, 255, 0.14);
+			--accent-a: #ff6a3d;
+			--accent-b: #ffb454;
+			--accent-c: #2dd4bf;
+			--text: #f5f7fb;
+			--muted: rgba(226, 232, 240, 0.72);
+		}
+
+		*, *::before, *::after {
+			box-sizing: border-box;
+		}
+
+		html, body, #canvas {
+			margin: 0;
+			padding: 0;
+			border: 0;
+			width: 100%;
+			height: 100%;
+		}
+
+		body {
+			background: var(--bg);
+			color: var(--text);
+			font-family: 'Bahnschrift', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
+			overflow: hidden;
+			touch-action: none;
+			-webkit-font-smoothing: antialiased;
+		}
+
+		#canvas {
+			display: block;
+			position: fixed;
+			inset: 0;
+			width: 100vw !important;
+			height: 100vh !important;
+			outline: none;
+		}
+
+		/* ===== Loading Overlay Shell ===== */
+		#loader {
+			position: fixed;
+			inset: 0;
+			z-index: 50;
+			display: flex;
+			flex-direction: column;
+			justify-content: space-between;
+			padding: clamp(16px, 3vw, 34px) clamp(18px, 3.6vw, 46px);
+			background: var(--bg);
+			transition: opacity 0.65s ease, visibility 0.65s ease;
+		}
+
+		#loader.is-hidden {
+			opacity: 0;
+			visibility: hidden;
+			pointer-events: none;
+		}
+
+		/* Cinematic Full-Bleed Slideshow */
+		#slideshow {
+			position: absolute;
+			inset: 0;
+			overflow: hidden;
+			z-index: 0;
+			background: #080b12;
+		}
+
+		.slide {
+			position: absolute;
+			inset: 0;
+			background-size: cover;
+			background-position: center;
+			opacity: 0;
+			transform: scale(1.06) translate3d(0, 0, 0);
+			transition: opacity 1.35s ease;
+			will-change: opacity, transform;
+		}
+
+		.slide.is-active {
+			opacity: 1;
+			animation: kenburns-a 12s ease-out forwards;
+		}
+
+		.slide.is-active.kb-b {
+			animation: kenburns-b 12s ease-out forwards;
+		}
+
+		@keyframes kenburns-a {
+			from { transform: scale(1.03) translate3d(-1.2%, 0.6%, 0); }
+			to   { transform: scale(1.13) translate3d(1.2%, -0.8%, 0); }
+		}
+
+		@keyframes kenburns-b {
+			from { transform: scale(1.12) translate3d(1.4%, 0.4%, 0); }
+			to   { transform: scale(1.03) translate3d(-1.0%, -0.6%, 0); }
+		}
+
+		/* Layered readability scrims & warm coastal vignette */
+		.scrim {
+			position: absolute;
+			inset: 0;
+			z-index: 1;
+			pointer-events: none;
+			background:
+				radial-gradient(ellipse at 72% 26%, rgba(255, 134, 72, 0.14), transparent 52%),
+				linear-gradient(90deg, rgba(6, 9, 15, 0.86) 0%, rgba(6, 9, 15, 0.48) 42%, rgba(6, 9, 15, 0.18) 100%),
+				linear-gradient(0deg, rgba(6, 9, 15, 0.94) 0%, rgba(6, 9, 15, 0.42) 34%, rgba(6, 9, 15, 0.18) 68%, rgba(6, 9, 15, 0.62) 100%);
+		}
+
+		.top-bar, .mid-hero, .bottom-dock {
+			position: relative;
+			z-index: 2;
+		}
+
+		/* Top Bar */
+		.top-bar {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 12px;
+		}
+
+		.badges {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+			flex-wrap: wrap;
+		}
+
+		.badge {
+			display: inline-flex;
+			align-items: center;
+			gap: 6px;
+			padding: 6px 12px;
+			border-radius: 999px;
+			background: var(--glass);
+			border: 1px solid var(--glass-border);
+			backdrop-filter: blur(10px);
+			-webkit-backdrop-filter: blur(10px);
+			font-size: 11px;
+			letter-spacing: 0.12em;
+			text-transform: uppercase;
+			color: var(--text);
+		}
+
+		.badge .dot {
+			width: 7px;
+			height: 7px;
+			border-radius: 50%;
+			background: var(--accent-c);
+			box-shadow: 0 0 10px var(--accent-c);
+		}
+
+		.top-actions {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+		}
+
+		.icon-btn {
+			appearance: none;
+			border: 1px solid var(--glass-border);
+			background: var(--glass);
+			color: var(--text);
+			backdrop-filter: blur(10px);
+			-webkit-backdrop-filter: blur(10px);
+			height: 36px;
+			padding: 0 12px;
+			border-radius: 10px;
+			font-family: inherit;
+			font-size: 12px;
+			letter-spacing: 0.06em;
+			cursor: pointer;
+			display: inline-flex;
+			align-items: center;
+			gap: 6px;
+			transition: background 0.2s, border-color 0.2s, transform 0.15s;
+		}
+
+		.icon-btn:hover {
+			background: rgba(255, 255, 255, 0.16);
+			border-color: rgba(255, 255, 255, 0.34);
+		}
+
+		.icon-btn:active {
+			transform: scale(0.96);
+		}
+
+		/* Middle Left Title Block */
+		.mid-hero {
+			max-width: 600px;
+			margin: auto 0 18px 0;
+			padding-top: 12px;
+		}
+
+		.eyebrow {
+			font-size: clamp(11px, 1.1vw, 13px);
+			letter-spacing: 0.26em;
+			text-transform: uppercase;
+			color: var(--accent-b);
+			font-weight: 600;
+			margin-bottom: 6px;
+			text-shadow: 0 2px 10px rgba(0, 0, 0, 0.65);
+		}
+
+		h1.brand {
+			margin: 0;
+			font-size: clamp(38px, 6.4vw, 82px);
+			line-height: 0.92;
+			letter-spacing: 0.03em;
+			text-transform: uppercase;
+			font-weight: 800;
+			text-shadow: 0 8px 30px rgba(0, 0, 0, 0.65);
+		}
+
+		h1.brand .warm {
+			display: block;
+			background: linear-gradient(110deg, #ff7a45 0%, #ffc163 55%, #fff2cc 100%);
+			-webkit-background-clip: text;
+			background-clip: text;
+			color: transparent;
+			filter: drop-shadow(0 6px 20px rgba(255, 106, 61, 0.28));
+		}
+
+		.slide-meta {
+			margin-top: 14px;
+			display: inline-flex;
+			align-items: center;
+			gap: 10px;
+			padding: 7px 14px;
+			border-left: 3px solid var(--accent-a);
+			background: rgba(8, 11, 18, 0.56);
+			backdrop-filter: blur(8px);
+			-webkit-backdrop-filter: blur(8px);
+			border-radius: 0 10px 10px 0;
+			transition: opacity 0.3s ease;
+		}
+
+		.slide-meta .idx {
+			color: var(--accent-b);
+			font-weight: 700;
+			font-size: 13px;
+			letter-spacing: 0.08em;
+		}
+
+		.slide-meta .cap {
+			font-size: clamp(12px, 1.25vw, 15px);
+			color: var(--text);
+			letter-spacing: 0.04em;
+		}
+
+		.controls-strip {
+			margin-top: 14px;
+			display: flex;
+			flex-wrap: wrap;
+			gap: 7px;
+		}
+
+		.key-chip {
+			display: inline-flex;
+			align-items: center;
+			gap: 6px;
+			padding: 4px 10px 4px 5px;
+			border-radius: 8px;
+			background: rgba(10, 14, 22, 0.58);
+			border: 1px solid rgba(255, 255, 255, 0.11);
+			font-size: 11px;
+			color: var(--muted);
+		}
+
+		.key-chip kbd {
+			padding: 2px 6px;
+			border-radius: 5px;
+			background: rgba(255, 255, 255, 0.14);
+			color: #fff;
+			font-family: inherit;
+			font-weight: 700;
+			font-size: 10px;
+			letter-spacing: 0.04em;
+		}
+
+		/* Bottom Dock: Gallery + Progress + Play CTA */
+		.bottom-dock {
+			display: flex;
+			flex-direction: column;
+			gap: 14px;
+		}
+
+		.thumbs-row {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+			overflow-x: auto;
+			padding-bottom: 4px;
+			scrollbar-width: none;
+		}
+
+		.thumbs-row::-webkit-scrollbar {
+			display: none;
+		}
+
+		.thumb {
+			position: relative;
+			flex: 0 0 auto;
+			width: clamp(82px, 9.2vw, 128px);
+			aspect-ratio: 16 / 9;
+			border-radius: 9px;
+			overflow: hidden;
+			border: 2px solid rgba(255, 255, 255, 0.16);
+			background: #0d121d;
+			padding: 0;
+			cursor: pointer;
+			opacity: 0.64;
+			transition: opacity 0.25s, border-color 0.25s, transform 0.2s, box-shadow 0.25s;
+		}
+
+		.thumb img {
+			width: 100%;
+			height: 100%;
+			object-fit: cover;
+			display: block;
+		}
+
+		.thumb:hover {
+			opacity: 0.92;
+			transform: translateY(-2px);
+		}
+
+		.thumb.is-active {
+			opacity: 1;
+			border-color: var(--accent-b);
+			box-shadow: 0 0 18px rgba(255, 180, 84, 0.38);
+			transform: translateY(-2px);
+		}
+
+		.action-bar {
+			display: grid;
+			grid-template-columns: 1fr auto;
+			align-items: center;
+			gap: 18px;
+			padding: 14px 18px;
+			border-radius: 16px;
+			background: var(--glass);
+			border: 1px solid var(--glass-border);
+			backdrop-filter: blur(14px);
+			-webkit-backdrop-filter: blur(14px);
+		}
+
+		.progress-col {
+			min-width: 0;
+			display: flex;
+			flex-direction: column;
+			gap: 8px;
+		}
+
+		.progress-header {
+			display: flex;
+			align-items: baseline;
+			justify-content: space-between;
+			gap: 12px;
+			font-size: 13px;
+		}
+
+		#status-text {
+			color: var(--text);
+			font-weight: 600;
+			letter-spacing: 0.03em;
+			white-space: nowrap;
+			overflow: hidden;
+			text-overflow: ellipsis;
+		}
+
+		#progress-stats {
+			color: var(--accent-b);
+			font-variant-numeric: tabular-nums;
+			font-weight: 700;
+			font-size: 12px;
+			white-space: nowrap;
+		}
+
+		.progress-track {
+			position: relative;
+			width: 100%;
+			height: 8px;
+			border-radius: 999px;
+			background: rgba(255, 255, 255, 0.12);
+			overflow: hidden;
+		}
+
+		#progress-fill {
+			height: 100%;
+			width: 0%;
+			border-radius: 999px;
+			background: linear-gradient(90deg, var(--accent-a) 0%, var(--accent-b) 65%, #ffe3a3 100%);
+			box-shadow: 0 0 14px rgba(255, 130, 70, 0.65);
+			transition: width 0.25s ease;
+			position: relative;
+		}
+
+		#progress-fill.is-indeterminate {
+			width: 38%;
+			animation: indeterminate 1.4s ease-in-out infinite;
+		}
+
+		@keyframes indeterminate {
+			0%   { transform: translateX(-110%); }
+			100% { transform: translateX(300%); }
+		}
+
+		.progress-sub {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 12px;
+			font-size: 11px;
+			color: var(--muted);
+			letter-spacing: 0.02em;
+		}
+
+		#tip-text {
+			white-space: nowrap;
+			overflow: hidden;
+			text-overflow: ellipsis;
+		}
+
+		.cta-col {
+			display: flex;
+			align-items: center;
+			gap: 12px;
+		}
+
+		.auto-wrap {
+			display: inline-flex;
+			align-items: center;
+			gap: 6px;
+			font-size: 11px;
+			color: var(--muted);
+			cursor: pointer;
+			user-select: none;
+			white-space: nowrap;
+		}
+
+		.auto-wrap input {
+			accent-color: var(--accent-a);
+			cursor: pointer;
+		}
+
+		#play-btn {
+			appearance: none;
+			border: 1px solid rgba(255, 255, 255, 0.2);
+			border-radius: 12px;
+			padding: 13px 28px;
+			min-width: 190px;
+			font-family: inherit;
+			font-size: 15px;
+			font-weight: 800;
+			letter-spacing: 0.1em;
+			text-transform: uppercase;
+			color: rgba(255, 255, 255, 0.72);
+			background: rgba(255, 255, 255, 0.09);
+			cursor: not-allowed;
+			transition: transform 0.2s, box-shadow 0.3s, background 0.3s, color 0.3s;
+			white-space: nowrap;
+		}
+
+		#play-btn.is-ready {
+			cursor: pointer;
+			color: #14100d;
+			border-color: rgba(255, 232, 185, 0.8);
+			background: linear-gradient(120deg, #ff7440 0%, #ffbd59 55%, #ffe6a8 100%);
+			box-shadow: 0 8px 28px rgba(255, 118, 64, 0.45);
+			animation: cta-pulse 2.2s ease-in-out infinite;
+		}
+
+		#play-btn.is-ready:hover {
+			transform: translateY(-2px) scale(1.02);
+			box-shadow: 0 12px 34px rgba(255, 148, 72, 0.62);
+		}
+
+		#play-btn.is-ready:active {
+			transform: translateY(0) scale(0.98);
+		}
+
+		@keyframes cta-pulse {
+			0%, 100% { box-shadow: 0 8px 26px rgba(255, 118, 64, 0.42); }
+			50%      { box-shadow: 0 8px 36px rgba(255, 185, 84, 0.72); }
+		}
+
+		/* Error Banner */
+		#status-notice {
+			display: none;
+			position: relative;
+			z-index: 3;
+			padding: 12px 16px;
+			border-radius: 12px;
+			background: rgba(96, 28, 36, 0.9);
+			border: 1px solid rgba(255, 110, 120, 0.55);
+			color: #ffe4e6;
+			font-size: 13px;
+			line-height: 1.4;
+			white-space: pre-wrap;
+		}
+
+		#status-notice.is-visible {
+			display: block;
+		}
+
+		/* Compact / Mobile Landscape adjustments */
+		@media (max-width: 780px), (max-height: 560px) {
+			#loader {
+				padding: 12px 16px;
+			}
+			.controls-strip {
+				display: none;
+			}
+			.mid-hero {
+				margin: auto 0 10px 0;
+				padding-top: 4px;
+			}
+			h1.brand {
+				font-size: clamp(28px, 6.5vw, 48px);
+			}
+			.thumb {
+				width: 74px;
+			}
+			.action-bar {
+				grid-template-columns: 1fr;
+				gap: 10px;
+				padding: 11px 13px;
+			}
+			.cta-col {
+				justify-content: space-between;
+			}
+			#play-btn {
+				min-width: 150px;
+				padding: 11px 20px;
+				font-size: 14px;
+			}
+			.progress-sub {
+				display: none;
+			}
+		}
+	</style>
+	$GODOT_HEAD_INCLUDE
+</head>
+<body>
+	<canvas id="canvas">Your browser does not support HTML5 canvas.</canvas>
+	<noscript>Please enable JavaScript to play Solmar District.</noscript>
+
+	<div id="loader" role="dialog" aria-label="Solmar District Loading Screen">
+		<div id="slideshow" aria-hidden="true"></div>
+		<div class="scrim" aria-hidden="true"></div>
+
+		<!-- Top Bar -->
+		<div class="top-bar">
+			<div class="badges">
+				<span class="badge"><span class="dot"></span> WebGL2 Build</span>
+				<span class="badge">Godot 4.8</span>
+			</div>
+			<div class="top-actions">
+				<button id="prev-btn" class="icon-btn" type="button" title="Previous screenshot (Left Arrow)">&#9664;</button>
+				<button id="next-btn" class="icon-btn" type="button" title="Next screenshot (Right Arrow)">&#9654;</button>
+				<button id="fs-btn" class="icon-btn" type="button" title="Toggle Fullscreen">&#x26F6; Fullscreen</button>
+			</div>
+		</div>
+
+		<!-- Hero Title & Active Slide Caption -->
+		<div class="mid-hero">
+			<div class="eyebrow">Coastal Open World &bull; 400&times;400 m District</div>
+			<h1 class="brand">
+				<span class="warm">Solmar</span>
+				District
+			</h1>
+			<div class="slide-meta" id="slide-meta">
+				<span class="idx" id="slide-idx">01 / 07</span>
+				<span class="cap" id="slide-cap">Hero Coupe &bull; Golden Hour on Solmar Avenue</span>
+			</div>
+			<div class="controls-strip">
+				<span class="key-chip"><kbd>WASD</kbd> Move / Drive</span>
+				<span class="key-chip"><kbd>E</kbd> Enter / Exit Car</span>
+				<span class="key-chip"><kbd>SPACE</kbd> Jump / Drift</span>
+				<span class="key-chip"><kbd>T</kbd> Time of Day</span>
+				<span class="key-chip"><kbd>N</kbd> Audio</span>
+				<span class="key-chip"><kbd>M</kbd> Touch UI</span>
+			</div>
+		</div>
+
+		<!-- Error Notice (only shown on failure) -->
+		<div id="status-notice" role="alert"></div>
+
+		<!-- Bottom Dock -->
+		<div class="bottom-dock">
+			<div class="thumbs-row" id="thumbs-row" aria-label="Screenshot gallery"></div>
+			<div class="action-bar">
+				<div class="progress-col">
+					<div class="progress-header">
+						<span id="status-text">Preparing download...</span>
+						<span id="progress-stats">0%</span>
+					</div>
+					<div class="progress-track">
+						<div id="progress-fill"></div>
+					</div>
+					<div class="progress-sub">
+						<span id="tip-text">Tip: Drive under the Solmar Fuel canopy to repair your car anytime.</span>
+						<span>First load ~63 MB &bull; Screenshots captured on Vulkan Forward+</span>
+					</div>
+				</div>
+				<div class="cta-col">
+					<label class="auto-wrap" title="Enter the city automatically when ready">
+						<input id="auto-enter" type="checkbox">
+						Auto-play
+					</label>
+					<button id="play-btn" type="button" disabled>Loading...</button>
+				</div>
+			</div>
+		</div>
+	</div>
+
+	<script src="$GODOT_URL"></script>
+	<script>
+const GODOT_CONFIG = $GODOT_CONFIG;
+const GODOT_THREADS_ENABLED = $GODOT_THREADS_ENABLED;
+
+(function () {
+	const SLIDES = [
+		{ src: 'screenshots/01_hero_coupe.jpg',       cap: 'Hero Coupe \u2022 Golden Hour on Solmar Avenue' },
+		{ src: 'screenshots/02_sunset_boulevard.jpg', cap: 'Sunset Boulevard \u2022 Live Traffic & Signal Grid' },
+		{ src: 'screenshots/03_night_pursuit.jpg',    cap: 'Night Pursuit \u2022 Wanted Stars & Police Interceptors' },
+		{ src: 'screenshots/04_skyline_parking.jpg',  cap: 'Skyline Lot \u2022 Coupe, SUV, Sedan, Taxi & Hatchback' },
+		{ src: 'screenshots/05_neon_avenue.jpg',      cap: 'Midnight Avenue \u2022 Lit Apartments & Courier Beacon' },
+		{ src: 'screenshots/06_solmar_fuel.jpg',      cap: 'Solmar Fuel \u2022 Pull Under the Canopy for Repairs' },
+		{ src: 'screenshots/07_central_park.jpg',     cap: 'Central Park Plaza \u2022 Palm Walkway & Fountain' },
+	];
+
+	const TIPS = [
+		'Tip: Drive under the Solmar Fuel canopy to repair your car anytime.',
+		'Tip: Look for 6 hidden golden briefcases inside block alleys (+$100 each).',
+		'Tip: Hit the glowing cyan beacon to launch the Courier Run race (+$350).',
+		'Tip: Press T to cycle Noon, Sunset, and Night lighting instantly.',
+		'Tip: Hold Space while turning in any car for a handbrake drift.',
+		'Tip: Press M on mobile or narrow screens to toggle touch controls.',
+	];
+
+	const slideshowEl = document.getElementById('slideshow');
+	const thumbsEl = document.getElementById('thumbs-row');
+	const slideIdxEl = document.getElementById('slide-idx');
+	const slideCapEl = document.getElementById('slide-cap');
+	const tipEl = document.getElementById('tip-text');
+	const loaderEl = document.getElementById('loader');
+	const statusTextEl = document.getElementById('status-text');
+	const progressStatsEl = document.getElementById('progress-stats');
+	const progressFillEl = document.getElementById('progress-fill');
+	const noticeEl = document.getElementById('status-notice');
+	const playBtn = document.getElementById('play-btn');
+	const autoEnterEl = document.getElementById('auto-enter');
+	const canvasEl = document.getElementById('canvas');
+
+	// Build slideshow layers & thumbnails
+	const slideNodes = [];
+	const thumbNodes = [];
+	SLIDES.forEach((s, i) => {
+		const div = document.createElement('div');
+		div.className = 'slide' + (i % 2 === 1 ? ' kb-b' : '');
+		div.style.backgroundImage = `url("${s.src}")`;
+		slideshowEl.appendChild(div);
+		slideNodes.push(div);
+
+		const btn = document.createElement('button');
+		btn.type = 'button';
+		btn.className = 'thumb';
+		btn.setAttribute('aria-label', `Screenshot ${i + 1}: ${s.cap}`);
+		const img = document.createElement('img');
+		img.src = s.src;
+		img.alt = s.cap;
+		img.loading = 'eager';
+		btn.appendChild(img);
+		btn.addEventListener('click', () => {
+			goToSlide(i, true);
+		});
+		thumbsEl.appendChild(btn);
+		thumbNodes.push(btn);
+	});
+
+	let activeSlide = 0;
+	let activeTip = 0;
+	let slideTimer = null;
+	let tipTimer = null;
+	let gameReady = false;
+	let gameEntered = false;
+
+	function goToSlide(index, resetTimer) {
+		const next = (index + SLIDES.length) % SLIDES.length;
+		slideNodes[activeSlide].classList.remove('is-active');
+		thumbNodes[activeSlide].classList.remove('is-active');
+		activeSlide = next;
+		// Restart Ken Burns cleanly
+		void slideNodes[activeSlide].offsetWidth;
+		slideNodes[activeSlide].classList.add('is-active');
+		thumbNodes[activeSlide].classList.add('is-active');
+		thumbNodes[activeSlide].scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+		slideIdxEl.textContent = `${String(activeSlide + 1).padStart(2, '0')} / ${String(SLIDES.length).padStart(2, '0')}`;
+		slideCapEl.textContent = SLIDES[activeSlide].cap;
+		if (resetTimer && !gameEntered) {
+			restartSlideTimer();
+		}
+	}
+
+	function restartSlideTimer() {
+		if (slideTimer) clearInterval(slideTimer);
+		slideTimer = setInterval(() => goToSlide(activeSlide + 1, false), 6500);
+	}
+
+	goToSlide(0, false);
+	restartSlideTimer();
+
+	tipTimer = setInterval(() => {
+		activeTip = (activeTip + 1) % TIPS.length;
+		tipEl.textContent = TIPS[activeTip];
+	}, 5200);
+
+	document.getElementById('prev-btn').addEventListener('click', () => goToSlide(activeSlide - 1, true));
+	document.getElementById('next-btn').addEventListener('click', () => goToSlide(activeSlide + 1, true));
+	document.getElementById('fs-btn').addEventListener('click', () => {
+		if (!document.fullscreenElement) {
+			document.documentElement.requestFullscreen?.().catch(() => {});
+		} else {
+			document.exitFullscreen?.().catch(() => {});
+		}
+	});
+
+	window.addEventListener('keydown', (e) => {
+		if (gameEntered) return;
+		if (e.key === 'ArrowLeft') goToSlide(activeSlide - 1, true);
+		else if (e.key === 'ArrowRight') goToSlide(activeSlide + 1, true);
+		else if ((e.key === 'Enter' || e.key === ' ') && gameReady) {
+			e.preventDefault();
+			enterGame();
+		}
+	});
+
+	function showError(msg) {
+		noticeEl.textContent = msg;
+		noticeEl.classList.add('is-visible');
+		statusTextEl.textContent = 'Could not launch WebGL2 build';
+		progressFillEl.classList.remove('is-indeterminate');
+		playBtn.textContent = 'Unavailable';
+		playBtn.disabled = true;
+	}
+
+	function enterGame() {
+		if (!gameReady || gameEntered) return;
+		gameEntered = true;
+		if (slideTimer) clearInterval(slideTimer);
+		if (tipTimer) clearInterval(tipTimer);
+		loaderEl.classList.add('is-hidden');
+		canvasEl.focus?.();
+	}
+
+	playBtn.addEventListener('click', enterGame);
+
+	// Boot Godot engine
+	const missing = Engine.getMissingFeatures({ threads: GODOT_THREADS_ENABLED });
+	if (missing.length !== 0) {
+		showError('Required browser features are missing:\n' + missing.join('\n'));
+		return;
+	}
+
+	const expectedTotal =
+		((GODOT_CONFIG.fileSizes && GODOT_CONFIG.fileSizes['index.pck']) || 0) +
+		((GODOT_CONFIG.fileSizes && GODOT_CONFIG.fileSizes['index.wasm']) || 0);
+
+	const engine = new Engine(GODOT_CONFIG);
+	statusTextEl.textContent = 'Downloading Solmar District...';
+
+	engine.startGame({
+		onProgress: function (current, total) {
+			if (gameReady) return;
+			const denom = total > 0 ? total : expectedTotal;
+			if (current > 0 && denom > 0) {
+				const pct = Math.min(100, Math.round((current / denom) * 100));
+				const curMB = (current / 1048576).toFixed(1);
+				const totMB = (denom / 1048576).toFixed(1);
+				progressFillEl.classList.remove('is-indeterminate');
+				progressFillEl.style.width = `${pct}%`;
+				progressStatsEl.textContent = `${pct}%  (${curMB} / ${totMB} MB)`;
+				playBtn.textContent = `Loading ${pct}%`;
+				if (pct >= 99) {
+					statusTextEl.textContent = 'Initializing WebGL2 city & shaders...';
+				}
+			} else {
+				progressFillEl.classList.add('is-indeterminate');
+				progressStatsEl.textContent = '...';
+				statusTextEl.textContent = 'Starting WebAssembly runtime...';
+			}
+		},
+	}).then(() => {
+		gameReady = true;
+		progressFillEl.classList.remove('is-indeterminate');
+		progressFillEl.style.width = '100%';
+		progressStatsEl.textContent = '100%';
+		statusTextEl.textContent = 'Ready! Click Play to enter Solmar District.';
+		playBtn.disabled = false;
+		playBtn.classList.add('is-ready');
+		playBtn.textContent = '\u25B6 Play Now';
+		if (autoEnterEl.checked) {
+			setTimeout(enterGame, 250);
+		}
+	}).catch((err) => {
+		console.error(err);
+		const msg = err instanceof Error ? err.message : String(err);
+		showError(msg);
+	});
+}());
+	</script>
+</body>
+</html>
