@@ -1,0 +1,17 @@
+# Godot & local tooling ignores
+.godot/
+.tools/
+.verify/
+build/
+*.translation
+*.tmp
+
+# Extracted GLB textures & their .import files (regenerated cleanly by Godot on import!)
+assets/models/*.png
+assets/models/*.jpg
+assets/models/*.png.import
+assets/models/*.jpg.import
+assets/models/cc0/*.jpg
+assets/models/cc0/*.png
+assets/models/cc0/*.jpg.import
+assets/models/cc0/*.png.import
